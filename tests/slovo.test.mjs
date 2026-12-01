@@ -75,3 +75,12 @@ test("SLOVO assets and deployment registry are present", async () => {
   assert.equal(deploymentRegions.slovo.intendedDomain, "slovohub.xyz");
   assert.equal(deploymentRegions.slovo.defaultLocale, "ru");
 });
+
+test("SLOVO staking header card and risks panel maintain readable foreground contrast", async () => {
+  const css = await readFile(new URL("../app/slovo.css", import.meta.url), "utf8");
+  assert.match(css, /\.region-slovo \.stake-heading aside\{[^}]*background:#FBF8F1;color:#1C1B33\}/);
+  assert.match(css, /\.region-slovo \.stake-heading aside span\{color:#0D6E60\}/);
+  assert.match(css, /\.region-slovo \.stake-heading aside p\{color:#5C5A66\}/);
+  assert.match(css, /\.region-slovo \.stake-risks\{background:#1C1B33;color:#F4EFE6\}/);
+  assert.match(css, /\.region-slovo \.stake-risks>span\{color:#BFE8D9\}/);
+});

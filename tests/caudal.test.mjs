@@ -100,3 +100,11 @@ test("LATAM staking reuses the shared StakeClient with bilingual copy", async ()
     assert.ok(stakeCopy("es")[section], `missing es copy section: ${section}`);
   }
 });
+
+test("Caudal mobile header logo scales proportionally so the final L is not clipped", async () => {
+  const css = await readFile(new URL("../app/caudal.css", import.meta.url), "utf8");
+  assert.match(css, /\.caudal-logo\{[^}]*flex-shrink:0[^}]*\}/);
+  assert.match(css, /\.caudal-logo img\{[^}]*width:105%[^}]*left:-2\.6%[^}]*\}/);
+  assert.doesNotMatch(css, /\.caudal-logo img\{[^}]*width:190px/);
+  assert.match(css, /@media\(max-width:800px\)\{[^]*\.caudal-logo\{width:160px;height:52px\}/);
+});
