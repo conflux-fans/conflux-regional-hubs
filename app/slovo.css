@@ -104,12 +104,16 @@
 .region-slovo .v2-subhead h1{font-family:var(--font-slovo-serif),Georgia,serif}
 .region-slovo .v2-subhead a{color:#0D6E60}
 .region-slovo .stake-app{background:#F4EFE6;color:#1C1B33;padding-bottom:90px}
-.region-slovo .stake-heading aside{border-color:#1C1B33;background:#FBF8F1}
+.region-slovo .stake-heading aside{border-color:#1C1B33;background:#FBF8F1;color:#1C1B33}
+.region-slovo .stake-heading aside span{color:#0D6E60}
+.region-slovo .stake-heading aside p{color:#5C5A66}
 .region-slovo .stake-disabled{border-color:#1C1B33;background:#FBF8F1}
 .region-slovo .v2-button-accent{background:#0D6E60}
 .region-slovo .stake-pool,.region-slovo .stake-user,.region-slovo .stake-metrics,.region-slovo .stake-assets,.region-slovo .stake-actions,.region-slovo .stake-queue,.region-slovo .stake-risks{border-color:#1C1B33;border-radius:18px;overflow:hidden}
 .region-slovo .stake-metrics article,.region-slovo .stake-assets article,.region-slovo .stake-actions>article,.region-slovo .stake-queue-list,.region-slovo .stake-queue .stake-empty{border-color:rgba(28,27,51,.18)}
-.region-slovo .stake-pool>div:first-child>span,.region-slovo .stake-section-heading>span,.region-slovo .stake-risks>span,.region-slovo .stake-actions article>span,.region-slovo .stake-assets span,.region-slovo .stake-metrics span{color:#0D6E60}
+.region-slovo .stake-pool>div:first-child>span,.region-slovo .stake-section-heading>span,.region-slovo .stake-actions article>span,.region-slovo .stake-assets span,.region-slovo .stake-metrics span{color:#0D6E60}
+.region-slovo .stake-risks{background:#1C1B33;color:#F4EFE6}
+.region-slovo .stake-risks>span{color:#BFE8D9}
 .region-slovo .stake-app button:focus-visible,.region-slovo .stake-app input:focus-visible,.region-slovo .stake-app a:focus-visible{outline-color:#0D6E60}
 
 @media(max-width:800px){
