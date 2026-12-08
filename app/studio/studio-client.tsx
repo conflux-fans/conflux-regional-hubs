@@ -2,13 +2,13 @@
 
 import { useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import type { RegionalConfig } from "../regional";
-import type { EditableRegionalContent, RegionalContributor, RegionalModule } from "../lib/content";
-import type { LocalArticle } from "../lib/content";
+import type { EditableRegionalContent, LocalArticle, RegionalContributor, RegionalModule } from "../lib/content";
+import type { ArticleSubscriber } from "../lib/subscriptions";
 import { ArticleEditor } from "./article-editor";
 
 type Status = { tone: "idle" | "busy" | "ok" | "error"; message: string };
 type StudioMode = "setup" | "manage";
-type ManagerPanel = "journal" | "content" | "contributors" | "modules" | "connections";
+type ManagerPanel = "journal" | "subscribers" | "content" | "contributors" | "modules" | "connections";
 
 type SetupData = {
   submitterName: string; submitterEmail: string; submitterContact: string;
@@ -54,7 +54,25 @@ function contrast(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-export function StudioClient({ region, initialContent, initialModules, initialContributors, initialArticles = [], setupOnly = false }: { region: RegionalConfig; initialContent: EditableRegionalContent; initialModules: RegionalModule[]; initialContributors: RegionalContributor[]; initialArticles?: LocalArticle[]; setupOnly?: boolean }) {
+export function StudioClient({
+  region,
+  initialContent,
+  initialModules,
+  initialContributors,
+  initialArticles = [],
+  initialSubscribers = [],
+  emailProvider = null,
+  setupOnly = false,
+}: {
+  region: RegionalConfig;
+  initialContent: EditableRegionalContent;
+  initialModules: RegionalModule[];
+  initialContributors: RegionalContributor[];
+  initialArticles?: LocalArticle[];
+  initialSubscribers?: ArticleSubscriber[];
+  emailProvider?: string | null;
+  setupOnly?: boolean;
+}) {
   const [mode, setMode] = useState<StudioMode>(setupOnly ? "setup" : "manage");
   const [setupStep, setSetupStep] = useState(0);
   const [managerPanel, setManagerPanel] = useState<ManagerPanel>("journal");
@@ -66,6 +84,7 @@ export function StudioClient({ region, initialContent, initialModules, initialCo
   const [managerContent, setManagerContent] = useState(initialContent);
   const [managerModules, setManagerModules] = useState(initialModules);
   const [managerContributors, setManagerContributors] = useState(initialContributors);
+  const [subscribers, setSubscribers] = useState(initialSubscribers);
   const [setup, setSetup] = useState<SetupData>({
     submitterName: "", submitterEmail: "", submitterContact: "",
     projectName: region.wordmark, domain: region.domain, primaryLanguage: region.language, secondaryLanguages: "",
@@ -123,6 +142,43 @@ export function StudioClient({ region, initialContent, initialModules, initialCo
     catch (error) { setManagerStatus({ tone: "error", message: error instanceof Error ? error.message : "Could not save contributors." }); }
   }
 
+  async function deleteSubscriber(item: ArticleSubscriber) {
+    if (!window.confirm(`Remove ${item.email} from subscribers?`)) return;
+    setManagerStatus({ tone: "busy", message: "Removing subscriber…" });
+    try {
+      await submit({ action: "delete-subscriber", region: region.key, id: item.id });
+      setSubscribers((current) => current.filter((row) => row.id !== item.id));
+      setManagerStatus({ tone: "ok", message: `Removed ${item.email}.` });
+    } catch (error) {
+      setManagerStatus({ tone: "error", message: error instanceof Error ? error.message : "Could not remove subscriber." });
+    }
+  }
+
+  function downloadSubscribersCsv() {
+    const escapeCell = (value: string) => {
+      const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+      return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const csv = [
+      "email,status,created_at,unsubscribed_at",
+      ...subscribers.map((item) => [
+        escapeCell(item.email),
+        escapeCell(item.status),
+        escapeCell(new Date(item.createdAt).toISOString()),
+        escapeCell(item.unsubscribedAt ? new Date(item.unsubscribedAt).toISOString() : ""),
+      ].join(",")),
+    ].join("\n") + "\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${region.key}-subscribers.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const activeSubscriberCount = subscribers.filter((item) => item.status === "active").length;
+
   function changeContributor(id: number, updateValue: Partial<RegionalContributor>) { setManagerContributors((current) => current.map((item) => item.id === id ? { ...item, ...updateValue } : item)); }
   function addContributor() { setManagerContributors((current) => [...current, { id: -Date.now(), name: "", role: "", shortBio: "", fullBio: "", photoUrl: "", isVisible: true }]); }
   function removeContributor(id: number) { setManagerContributors((current) => current.filter((item) => item.id !== id)); }
@@ -167,9 +223,45 @@ export function StudioClient({ region, initialContent, initialModules, initialCo
 
       <aside className="setup-preview" style={previewStyle}><div className="preview-toolbar"><span>LIVE PREVIEW</span><div><button type="button" className={!mobilePreview ? "active" : ""} onClick={() => setMobilePreview(false)} aria-label="Desktop preview">▰</button><button type="button" className={mobilePreview ? "active" : ""} onClick={() => setMobilePreview(true)} aria-label="Mobile preview">▯</button></div></div><div className={`preview-device ${mobilePreview ? "mobile" : ""}`}><div className="preview-site-head"><b>{setup.projectName || "REGIONAL HUB"}</b><span>☰</span></div><div className="preview-site-hero"><small>{setup.primaryLanguage || "LOCAL COMMUNITY"}</small><h3>{setup.heroHeadline || "Your regional headline."}</h3><p>{setup.heroIntro || "A short regional introduction appears here."}</p></div><div className="preview-portals"><article style={{ color: primaryText }}><small>01 / READ</small><b>{setup.journalName || "Journal"}</b></article><article><small>02 / PARTICIPATE</small><b>{setup.stakingName || "Stake"}</b></article></div><div className="preview-modules">{setup.modules.filter((item) => !["journal", "stake"].includes(item)).slice(0, 3).map((item) => <span key={item}>{item}</span>)}</div></div><p>Preview is directional. Your developer will apply the full regional imagery, typography and responsive treatment.</p></aside>
     </form> : <section className="manager-shell">
-      <aside className="manager-nav"><span>AFTER DEPLOYMENT</span><h2>Manage your website</h2><p>Everyday updates, without touching code.</p>{[["journal", "Journal", "Write and publish"], ["content", "Edit website", "Change visible text"], ["contributors", "Contributors", "Manage people and bios"], ["modules", "Page modules", "Show, hide and reorder"], ["connections", "Social feeds", "Connect your accounts"]].map(([key, label, note]) => <button type="button" key={key} className={managerPanel === key ? "active" : ""} onClick={() => setManagerPanel(key as ManagerPanel)}><span>{label}</span><small>{note}</small><i>→</i></button>)}</aside>
+      <aside className="manager-nav"><span>AFTER DEPLOYMENT</span><h2>Manage your website</h2><p>Everyday updates, without touching code.</p>{[["journal", "Journal", "Write and publish"], ["subscribers", "Subscribers", `${activeSubscriberCount} active · RSS & CSV`], ["content", "Edit website", "Change visible text"], ["contributors", "Contributors", "Manage people and bios"], ["modules", "Page modules", "Show, hide and reorder"], ["connections", "Social feeds", "Connect your accounts"]].map(([key, label, note]) => <button type="button" key={key} className={managerPanel === key ? "active" : ""} onClick={() => setManagerPanel(key as ManagerPanel)}><span>{label}</span><small>{note}</small><i>→</i></button>)}</aside>
       <div className="manager-panel">
-        {managerPanel === "journal" && <ArticleEditor region={region.key} initialArticles={initialArticles} />}
+        {managerPanel === "journal" && <ArticleEditor region={region.key} initialArticles={initialArticles} emailProvider={emailProvider} activeSubscriberCount={activeSubscriberCount} />}
+        {managerPanel === "subscribers" && (
+          <div className="manager-form subscriber-manager">
+            <header className="article-manager-head">
+              <div className="manager-heading">
+                <span>ARTICLE SUBSCRIPTIONS</span>
+                <h2>Manage subscribers</h2>
+                <p>Readers can subscribe on the Journal and article pages, or follow <a href="/rss.xml" target="_blank" rel="noreferrer">/rss.xml ↗</a>. {emailProvider ? `Automatic email delivery is enabled via ${emailProvider}.` : "Email delivery is not configured yet (set RESEND_API_KEY or BREVO_API_KEY + EMAIL_FROM in .env)."}</p>
+              </div>
+              <button className="v2-button v2-button-dark" type="button" disabled={subscribers.length === 0} onClick={downloadSubscribersCsv}>Export CSV <span>↓</span></button>
+            </header>
+            <div className="article-manager-counts" aria-label="Subscriber totals">
+              <span><b>{activeSubscriberCount}</b>Active</span>
+              <span><b>{subscribers.length - activeSubscriberCount}</b>Unsubscribed</span>
+              <span><b>{subscribers.length}</b>Total</span>
+            </div>
+            {managerStatus.message && <output className={`studio-status ${managerStatus.tone}`}>{managerStatus.message}</output>}
+            {subscribers.length ? (
+              <div className="subscriber-list">
+                {subscribers.map((item) => (
+                  <article key={item.id}>
+                    <div>
+                      <strong>{item.email}</strong>
+                      <small>{item.status === "active" ? "Active" : "Unsubscribed"} · {new Date(item.createdAt).toLocaleDateString()}</small>
+                    </div>
+                    <button className="article-delete-button" type="button" onClick={() => deleteSubscriber(item)}>Remove</button>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="article-manager-empty">
+                <h3>No subscribers yet.</h3>
+                <p>Once readers enter their email on the Journal or an article page, they will appear here.</p>
+              </div>
+            )}
+          </div>
+        )}
         {managerPanel === "content" && <form className="manager-form" onSubmit={saveContent}><div className="manager-heading"><span>EDIT WEBSITE</span><h2>Change visible text</h2><p>Every regional text field is available here in plain language. Save once and the public pages use the new copy.</p></div><div className="content-editor-group"><span>IDENTITY & HERO</span><Field label="Website name"><input value={managerContent.wordmark} onChange={(event) => changeContent("wordmark", event.target.value)} required /></Field><Field label="Small line above the homepage headline"><input value={managerContent.heroEyebrow} onChange={(event) => changeContent("heroEyebrow", event.target.value)} required /></Field><Field label="Homepage headline"><input value={managerContent.headline} onChange={(event) => changeContent("headline", event.target.value)} required /></Field><Field label="Homepage introduction"><textarea value={managerContent.intro} onChange={(event) => changeContent("intro", event.target.value)} rows={3} required /></Field></div><div className="content-editor-group"><span>JOURNAL</span><div className="setup-grid"><Field label="Navigation name"><input value={managerContent.journalLabel} onChange={(event) => changeContent("journalLabel", event.target.value)} required /></Field><Field label="Section label"><input value={managerContent.journalEyebrow} onChange={(event) => changeContent("journalEyebrow", event.target.value)} required /></Field></div><Field label="Journal section title"><input value={managerContent.journalTitle} onChange={(event) => changeContent("journalTitle", event.target.value)} required /></Field></div><div className="content-editor-group"><span>STAKING</span><div className="setup-grid"><Field label="Navigation name"><input value={managerContent.stakeLabel} onChange={(event) => changeContent("stakeLabel", event.target.value)} required /></Field><Field label="Section label"><input value={managerContent.stakeEyebrow} onChange={(event) => changeContent("stakeEyebrow", event.target.value)} required /></Field></div><Field label="Staking headline"><input value={managerContent.stakeHeading} onChange={(event) => changeContent("stakeHeading", event.target.value)} required /></Field><Field label="Staking explanation"><textarea value={managerContent.stakeIntro} onChange={(event) => changeContent("stakeIntro", event.target.value)} rows={3} required /></Field></div><div className="content-editor-group"><span>FOOTER</span><Field label="Footer text"><textarea value={managerContent.footerText} onChange={(event) => changeContent("footerText", event.target.value)} rows={3} required /></Field></div><div className="protected-note light"><span>✓</span><p><b>Safe text controls</b>Layouts, staking contracts and production styling remain protected.</p></div><button className="v2-button v2-button-dark" type="submit">Save website text <span>→</span></button>{managerStatus.message && <output className={`studio-status ${managerStatus.tone}`}>{managerStatus.message}</output>}</form>}
         {managerPanel === "contributors" && <div className="manager-form"><div className="manager-heading"><span>CONTRIBUTORS</span><h2>Show the people behind the regional hub</h2><p>Add a short introduction for the landing-page card and a fuller biography for the profile pop-up. Paste an approved portrait URL now, or leave it blank until the regional photo is ready.</p></div><div className="contributor-editor-list">{managerContributors.map((item, index) => <article key={item.id}><header><span>PROFILE {String(index + 1).padStart(2, "0")}</span><div><button type="button" disabled={index === 0} onClick={() => moveContributor(index, -1)} aria-label={`Move ${item.name || "profile"} up`}>↑</button><button type="button" disabled={index === managerContributors.length - 1} onClick={() => moveContributor(index, 1)} aria-label={`Move ${item.name || "profile"} down`}>↓</button><button type="button" className={item.isVisible ? "visible" : ""} onClick={() => changeContributor(item.id, { isVisible: !item.isVisible })}>{item.isVisible ? "Visible" : "Hidden"}</button><button type="button" onClick={() => removeContributor(item.id)}>Remove</button></div></header><div className="setup-grid"><Field label="Name"><input value={item.name} onChange={(event) => changeContributor(item.id, { name: event.target.value })} placeholder="Full name" /></Field><Field label="Regional role"><input value={item.role} onChange={(event) => changeContributor(item.id, { role: event.target.value })} placeholder="Conflux Region Lead" /></Field></div><Field label="Short bio" hint="Shown on the landing page"><textarea rows={3} value={item.shortBio} onChange={(event) => changeContributor(item.id, { shortBio: event.target.value })} /></Field><Field label="Detailed biography" hint="Shown in the profile pop-up"><textarea rows={6} value={item.fullBio} onChange={(event) => changeContributor(item.id, { fullBio: event.target.value })} /></Field><Field label="Portrait image URL" hint="Approved square or portrait photo; leave blank for initials"><input type="url" value={item.photoUrl} onChange={(event) => changeContributor(item.id, { photoUrl: event.target.value })} placeholder="https://…" /></Field></article>)}</div><div className="contributor-editor-actions"><button type="button" onClick={addContributor}>+ Add contributor</button><button className="v2-button v2-button-dark" type="button" onClick={saveContributors}>Save contributors <span>→</span></button></div>{managerStatus.message && <output className={`studio-status ${managerStatus.tone}`}>{managerStatus.message}</output>}</div>}
         {managerPanel === "modules" && <div className="manager-form"><div className="manager-heading"><span>PAGE MODULES</span><h2>Build the page from approved sections</h2><p>Move sections, edit their labels, or switch optional modules on and off. Journal, Stake, and Contributors remain protected.</p></div><div className="module-manager module-manager-detailed">{managerModules.map((item, index) => <article key={item.moduleKey}><div className="module-row"><span className="module-order"><button type="button" disabled={index === 0} onClick={() => moveModule(index, -1)} aria-label={`Move ${item.title} up`}>↑</button><button type="button" disabled={index === managerModules.length - 1} onClick={() => moveModule(index, 1)} aria-label={`Move ${item.title} down`}>↓</button></span><span><b>{item.title}</b><small>{["journal", "stake", "contributors"].includes(item.moduleKey) ? "Core foundation" : "Optional module"}</small></span><button type="button" className={item.enabled ? "on" : ""} disabled={["journal", "stake", "contributors"].includes(item.moduleKey)} onClick={() => changeModule(item.moduleKey, { enabled: !item.enabled })} aria-label={`Toggle ${item.title}`}><i /></button></div><div className="module-fields"><Field label="Section title"><input value={item.title} onChange={(event) => changeModule(item.moduleKey, { title: event.target.value })} /></Field><Field label="Short description"><input value={item.subtitle} onChange={(event) => changeModule(item.moduleKey, { subtitle: event.target.value })} /></Field></div></article>)}</div><button className="v2-button v2-button-dark" type="button" onClick={saveModules}>Save module layout <span>→</span></button>{managerStatus.message && <output className={`studio-status ${managerStatus.tone}`}>{managerStatus.message}</output>}</div>}

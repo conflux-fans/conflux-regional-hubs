@@ -4,7 +4,8 @@ import { caudalCopy } from "../../caudal-copy";
 import { getAuthorizedEditor } from "../../lib/editor-auth";
 import { saveCaudalCopy } from "../../lib/caudal-copy";
 import { saveUploadedImage } from "../../lib/media-storage";
-import { createVibePrompt, deleteLocalArticle, saveLocalArticle, saveRegionalBrief, saveRegionalContent, saveRegionalContributors, saveRegionalModules, type EditableRegionalContent, type RegionalBriefInput, type RegionalContributor, type RegionalModule } from "../../lib/content";
+import { createVibePrompt, deleteLocalArticle, getRegionalConfig, saveLocalArticle, saveRegionalBrief, saveRegionalContent, saveRegionalContributors, saveRegionalModules, type EditableRegionalContent, type RegionalBriefInput, type RegionalContributor, type RegionalModule } from "../../lib/content";
+import { notifySubscribersForArticle, removeSubscriber } from "../../lib/subscriptions";
 import { resolveRegion } from "../../regional";
 
 function text(value: unknown, max: number) {
@@ -84,13 +85,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (payload.action === "delete-subscriber") {
+    const id = typeof payload.id === "number" && Number.isInteger(payload.id) ? payload.id : 0;
+    if (!id) return NextResponse.json({ error: "Select a valid subscriber to remove." }, { status: 400 });
+    if (!await removeSubscriber(region, id)) return NextResponse.json({ error: "Subscriber not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  }
+
   if (payload.action === "save-article" || payload.action === "publish-article") {
     const input = { title: text(payload.title, 140), excerpt: text(payload.excerpt, 320), body: text(payload.body, 24000) };
     const status = payload.status === "draft" ? "draft" : "published";
     const validationError = articleValidationError(input, status);
     if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
     const saved = await saveLocalArticle(region, { id: typeof payload.id === "number" ? payload.id : undefined, ...input, status }, editor.email);
-    return NextResponse.json({ ok: true, article: { ...saved, ...input, region, authorEmail: editor.email, status }, url: status === "published" ? `/journal/${saved.slug}?region=${region}` : undefined });
+    let delivery = undefined;
+    if (status === "published" && payload.notifySubscribers === true) {
+      const regionConfig = await getRegionalConfig(region);
+      delivery = await notifySubscribersForArticle(regionConfig, { slug: saved.slug, ...input });
+    }
+    return NextResponse.json({
+      ok: true,
+      article: { ...saved, ...input, region, authorEmail: editor.email, status },
+      url: status === "published" ? `/journal/${saved.slug}?region=${region}` : undefined,
+      delivery,
+    });
   }
 
   if (payload.action === "save-content") {

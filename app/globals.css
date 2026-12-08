@@ -1553,3 +1553,111 @@ button, input { font: inherit; }
   .stake-queue-list article > span:last-child { text-align: left; }
   .stake-risks > div { grid-template-columns: 1fr; gap: 5px; }
 }
+
+/* Article subscriptions (Journal & Article pages + Studio manager) */
+.article-subscribe {
+  margin-top: 56px;
+  padding: 28px 32px;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  display: grid;
+  gap: 18px;
+}
+.article-subscribe-copy h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(22px, 2.6vw, 30px);
+  line-height: 1.15;
+}
+.article-subscribe-copy p:last-child {
+  margin: 0;
+  opacity: 0.82;
+  max-width: 58ch;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.article-subscribe-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.article-subscribe-form input[type="email"] {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.article-subscribe-form button[type="submit"] {
+  padding: 12px 20px;
+  border: 1px solid var(--region-accent, #111617);
+  background: var(--region-accent, #111617);
+  color: var(--region-on-accent, #ffffff);
+  font: 700 13px/1 inherit;
+  cursor: pointer;
+}
+.article-subscribe-form button[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.article-subscribe-rss {
+  padding: 10px 14px;
+  border: 1px solid currentColor;
+  color: inherit;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.article-subscribe-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.article-subscribe-status {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.article-subscribe-status.error {
+  color: #c62828;
+}
+.article-notify-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.subscriber-list {
+  display: grid;
+  gap: 10px;
+}
+.subscriber-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(17, 22, 23, 0.14);
+  background: #ffffff;
+}
+.subscriber-list article strong {
+  display: block;
+  font-size: 14px;
+}
+.subscriber-list article small {
+  color: #5c6568;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .article-subscribe {
+    padding: 20px;
+  }
+}

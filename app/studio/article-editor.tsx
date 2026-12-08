@@ -11,24 +11,37 @@ type DraftState = { id?: number; slug?: string; title: string; excerpt: string; 
 type Notice = { message: string; tone: "ok" | "error"; url?: string };
 const blank: DraftState = { title: "", excerpt: "", body: "", status: "draft" };
 
-export function ArticleEditor({ region, initialArticles }: { region: RegionKey; initialArticles: LocalArticle[] }) {
+export function ArticleEditor({
+  region,
+  initialArticles,
+  emailProvider = null,
+  activeSubscriberCount = 0,
+}: {
+  region: RegionKey;
+  initialArticles: LocalArticle[];
+  emailProvider?: string | null;
+  activeSubscriberCount?: number;
+}) {
   const [articles, setArticles] = useState(initialArticles);
   const [draft, setDraft] = useState<DraftState>(blank);
   const [view, setView] = useState<"list" | "editor">("list");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [preview, setPreview] = useState(true);
   const [videoModal, setVideoModal] = useState(false);
+  const [notifySubscribers, setNotifySubscribers] = useState(Boolean(emailProvider && activeSubscriberCount > 0));
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function startArticle() {
     setDraft(blank);
+    setNotifySubscribers(Boolean(emailProvider && activeSubscriberCount > 0));
     setNotice(null);
     setView("editor");
   }
 
   function edit(article: LocalArticle) {
     setDraft({ id: article.id, slug: article.slug, title: article.title, excerpt: article.excerpt, body: article.body, status: article.status });
+    setNotifySubscribers(article.status === "draft" && Boolean(emailProvider && activeSubscriberCount > 0));
     setNotice(null);
     setView("editor");
   }
@@ -72,14 +85,31 @@ export function ArticleEditor({ region, initialArticles }: { region: RegionKey; 
   }
 
   async function save(nextStatus: "draft" | "published") {
-    setNotice({ message: nextStatus === "draft" ? "Saving draft…" : draft.status === "published" ? "Updating published article…" : "Publishing…", tone: "ok" });
-    const response = await fetch("/api/studio", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "save-article", region, ...draft, status: nextStatus }) });
-    const data = await response.json() as { error?: string; article?: LocalArticle; url?: string };
+    const shouldNotify = nextStatus === "published" && notifySubscribers;
+    setNotice({ message: nextStatus === "draft" ? "Saving draft…" : draft.status === "published" ? "Updating published article…" : shouldNotify ? "Publishing and notifying subscribers…" : "Publishing…", tone: "ok" });
+    const response = await fetch("/api/studio", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "save-article", region, ...draft, status: nextStatus, notifySubscribers: shouldNotify }),
+    });
+    const data = await response.json() as {
+      error?: string;
+      article?: LocalArticle;
+      url?: string;
+      delivery?: { configured: boolean; sent: number; failed: number; skipped: number };
+    };
     if (!response.ok || !data.article) { setNotice({ message: data.error || "Could not save the article.", tone: "error" }); return; }
     setDraft({ ...data.article });
+    setNotifySubscribers(false);
     setArticles((current) => [data.article!, ...current.filter((article) => article.id !== data.article!.id)]);
+    let deliveryNote = "";
+    if (data.delivery) {
+      if (!data.delivery.configured) deliveryNote = " Email delivery is not configured yet.";
+      else if (data.delivery.sent > 0 || data.delivery.failed > 0) deliveryNote = ` Sent to ${data.delivery.sent} subscriber${data.delivery.sent === 1 ? "" : "s"}${data.delivery.failed ? ` (${data.delivery.failed} failed)` : ""}.`;
+      else if (data.delivery.skipped > 0) deliveryNote = " All active subscribers were already notified.";
+    }
     setNotice({
-      message: nextStatus === "draft" ? "Draft saved. You can reopen it from the article list." : draft.status === "published" ? "Published article updated." : "Article published.",
+      message: `${nextStatus === "draft" ? "Draft saved. You can reopen it from the article list." : draft.status === "published" ? "Published article updated." : "Article published."}${deliveryNote}`,
       tone: "ok",
       url: data.url,
     });
@@ -142,6 +172,21 @@ export function ArticleEditor({ region, initialArticles }: { region: RegionKey; 
       <label className="setup-field"><span>Article body (Markdown)</span><textarea ref={bodyRef} className="studio-body markdown-source" value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))} placeholder={"Start writing…\n\n## Add a heading\nUse **bold**, *italic*, and [links](https://example.com).\nUpload images with the Image button, or paste a video link (YouTube, Vimeo, Bilibili, RuTube, VK) on its own line to embed it."} rows={16} /></label>
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadImage(file); }} />
       {preview && <section className="markdown-preview"><span>LIVE PREVIEW</span><div className="article-body">{draft.body ? <Markdown source={draft.body} /> : <p>Your formatted article preview appears here.</p>}</div></section>}
+      <label className="article-notify-toggle">
+        <input
+          type="checkbox"
+          checked={notifySubscribers}
+          disabled={!emailProvider || activeSubscriberCount === 0}
+          onChange={(event) => setNotifySubscribers(event.target.checked)}
+        />
+        <span>
+          {emailProvider
+            ? activeSubscriberCount > 0
+              ? `Email ${activeSubscriberCount} active subscriber${activeSubscriberCount === 1 ? "" : "s"} on publish (via ${emailProvider})`
+              : "No active subscribers to notify yet"
+            : "Configure RESEND_API_KEY or BREVO_API_KEY + EMAIL_FROM to send article emails"}
+        </span>
+      </label>
       <div className={`journal-editor-actions ${draft.status === "published" ? "published" : ""}`}>{draft.status === "draft" && <button type="button" onClick={() => save("draft")}>Save draft</button>}<button className="v2-button v2-button-accent" type="button" onClick={() => save("published")}>{draft.status === "published" ? "Update published article" : "Publish to Crypto news"} <span>↗</span></button></div>
       {notice && <output className={`studio-status ${notice.tone}`}>{notice.message}{notice.url && <> <Link href={notice.url}>View article ↗</Link></>}</output>}
       {videoModal && <VideoModal onClose={() => setVideoModal(false)} onInsert={(url) => insertText(`\n\n${url}\n\n`)} />}

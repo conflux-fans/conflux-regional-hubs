@@ -98,7 +98,7 @@ export function regionalMetadata(
     metadataBase: new URL(origin),
     title,
     description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, types: { "application/rss+xml": `${origin}/rss.xml` } },
     ...(shouldNoindex ? { robots: { index: false, follow: false } } : {}),
     icons: regionIcons(region),
     openGraph: {
