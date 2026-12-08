@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArticleFeed, ArticlePager } from "../components/article-feed";
+import { ArticleSubscribe } from "../components/article-subscribe";
 import { RegionalShell } from "../components/regional-shell";
 import { getRegionalArticles, journalPagination } from "../lib/articles";
 import { getRegionalConfig } from "../lib/content";
@@ -38,6 +39,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
         <header className="v2-subhead"><p className="v2-kicker">{region.code} / {region.journalLabel}</p><h1>{region.journalTitle}</h1><Link href={`/?region=${region.key}`}>← Home</Link></header>
         <ArticleFeed articles={articles} region={region} />
         {pageCount > 1 && <ArticlePager region={region} page={page} pageCount={pageCount} />}
+        <ArticleSubscribe regionKey={region.key} locale={region.locale} />
       </main>
     </RegionalShell>
   );
