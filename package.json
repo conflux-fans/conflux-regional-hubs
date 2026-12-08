@@ -18,7 +18,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.102.8",
     "ethers": "^6.17.0",
-    "next": "16.4.1",
+    "next": "16.4.6",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "react-markdown": "^10.1.0",
