@@ -18,7 +18,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return regionalMetadata(region, {
     title: `${region.stakeLabel} — ${region.wordmark}`,
     description: region.stakeIntro,
-    path: `/stake?region=${region.key}`,
+    path: "/stake",
   });
 }
 

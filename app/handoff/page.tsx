@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { KudiLogo } from "../components/kudi-logo";
+
+export const metadata: Metadata = {
+  title: "Developer Handoff",
+  robots: { index: false, follow: false },
+};
 
 const completed = [
   "Kudi Hub desktop and mobile presentation with accessible light/dark contrast",

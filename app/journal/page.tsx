@@ -3,7 +3,8 @@ import { ArticleFeed, ArticlePager } from "../components/article-feed";
 import { RegionalShell } from "../components/regional-shell";
 import { getRegionalArticles, journalPagination } from "../lib/articles";
 import { getRegionalConfig } from "../lib/content";
-import { regionalMetadata } from "../lib/page-metadata";
+import { regionalMetadata, regionJournalDescription, siteOrigin } from "../lib/page-metadata";
+import { buildJournalJsonLd, serializeJsonLd } from "../lib/seo";
 import { resolveRegion } from "../regional";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const rawPage = requestedPageValue(params);
   return regionalMetadata(region, {
     title: `${region.journalTitle} — ${region.wordmark}`,
-    description: `${region.journalLabel} from the ${region.name} regional team.`,
-    path: `/journal?region=${region.key}${rawPage >= 2 ? `&page=${rawPage}` : ""}`,
+    description: regionJournalDescription(region),
+    path: rawPage >= 2 ? `/journal?page=${rawPage}` : "/journal",
   });
 }
 
@@ -28,9 +29,11 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const region = await getRegionalConfig(resolveRegion(params.region));
   const { page, pageCount, articles } = journalPagination(await getRegionalArticles(region), params.page);
+  const jsonLd = serializeJsonLd(buildJournalJsonLd(region, siteOrigin(region), page));
 
   return (
     <RegionalShell region={region}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <main className="v2-subpage v2-wrap">
         <header className="v2-subhead"><p className="v2-kicker">{region.code} / {region.journalLabel}</p><h1>{region.journalTitle}</h1><Link href={`/?region=${region.key}`}>← Home</Link></header>
         <ArticleFeed articles={articles} region={region} />

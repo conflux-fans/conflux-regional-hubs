@@ -7,7 +7,8 @@ import { Contributors } from "./components/contributors";
 import { SocialFeed } from "./components/social-feed";
 import { getRegionalArticles } from "./lib/articles";
 import { getRegionalConfig, getRegionalContributors, getRegionalModules, type RegionalContributor, type RegionalModule } from "./lib/content";
-import { siteMetadata } from "./lib/page-metadata";
+import { siteMetadata, siteOrigin } from "./lib/page-metadata";
+import { buildHomeJsonLd, serializeJsonLd } from "./lib/seo";
 import { resolveRegion } from "./regional";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -69,9 +70,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const modules = await getRegionalModules(region.key);
   const contributors = await getRegionalContributors(region.key);
   const suffix = `?region=${region.key}`;
+  const jsonLd = serializeJsonLd(buildHomeJsonLd(region, siteOrigin(region)));
 
   return (
     <RegionalShell region={region}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       {region.key === "latam" ? <CaudalHome region={region} articles={articles} modules={modules} contributors={contributors} /> : region.key === "africa" ? <AfricaHome region={region} articles={articles} suffix={suffix} modules={modules} contributors={contributors} /> : region.key === "slovo" ? <SlovoHome region={region} articles={articles} contributors={contributors} /> :
       <main>
         <section className="v2-hero v2-wrap">

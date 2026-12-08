@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Markdown } from "../../lib/markdown";
 import { ShareActions } from "../../components/share-actions";
 import { RegionalShell } from "../../components/regional-shell";
 import { getLocalArticle, getRegionalConfig } from "../../lib/content";
 import { regionalMetadata, siteOrigin } from "../../lib/page-metadata";
+import { buildArticleJsonLd, extractFirstMarkdownImage, serializeJsonLd } from "../../lib/seo";
 import { resolveRegion } from "../../regional";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +15,23 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const region = await getRegionalConfig(resolveRegion(query.region));
   const article = await getLocalArticle(region.key, slug);
-  if (!article) return { title: `Article not found — ${region.wordmark}` };
+  if (!article) {
+    return {
+      title: `Article not found — ${region.wordmark}`,
+      robots: { index: false, follow: false },
+    };
+  }
+  const origin = siteOrigin(region);
+  const publishedIso = new Date(article.publishedAt).toISOString();
+  const articleImage = extractFirstMarkdownImage(article.body, origin) ?? undefined;
   return regionalMetadata(region, {
     title: `${article.title} — ${region.wordmark}`,
     description: article.excerpt,
-    path: `/journal/${encodeURIComponent(slug)}?region=${region.key}`,
+    path: `/journal/${encodeURIComponent(slug)}`,
     type: "article",
-    publishedTime: new Date(article.publishedAt).toISOString(),
+    publishedTime: publishedIso,
+    modifiedTime: publishedIso,
+    image: articleImage,
   });
 }
 
@@ -28,13 +40,19 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
   const region = await getRegionalConfig(resolveRegion(query.region));
   const article = await getLocalArticle(region.key, slug);
 
-  if (!article) return <RegionalShell region={region}><main className="article-page v2-wrap"><p className="v2-kicker">JOURNAL / {region.code}</p><h1>Article not found.</h1><Link href={`/journal?region=${region.key}`}>← Back to Journal</Link></main></RegionalShell>;
+  if (!article) notFound();
 
-  const canonicalUrl = `${siteOrigin(region)}/journal/${encodeURIComponent(slug)}?region=${region.key}`;
+  const origin = siteOrigin(region);
+  const canonicalUrl = `${origin}/journal/${encodeURIComponent(slug)}`;
+  const publishedDate = new Date(article.publishedAt);
+  const publishedIso = publishedDate.toISOString();
+  const jsonLd = serializeJsonLd(buildArticleJsonLd(region, origin, article));
+
   return (
     <RegionalShell region={region}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <article className="article-page v2-wrap">
-        <header><p className="v2-kicker">{region.journalLabel} / {new Date(article.publishedAt).toLocaleDateString(region.key === "korea" ? "ko-KR" : "en-GB")}</p><h1>{article.title}</h1><p>{article.excerpt}</p></header>
+        <header><p className="v2-kicker">{region.journalLabel} / <time dateTime={publishedIso}>{publishedDate.toLocaleDateString(region.key === "korea" ? "ko-KR" : "en-GB")}</time></p><h1>{article.title}</h1><p>{article.excerpt}</p></header>
         <div className="article-body"><Markdown source={article.body} /></div>
         <ShareActions title={article.title} canonicalUrl={canonicalUrl} />
         <footer><span>Published by the {region.name} regional team</span><Link href={`/journal?region=${region.key}`}>← {region.journalLabel}</Link></footer>

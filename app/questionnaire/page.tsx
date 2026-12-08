@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getRegionalConfig, getRegionalContent, getRegionalContributors, getRegionalModules } from "../lib/content";
 import { resolveRegion } from "../regional";
 import { StudioClient } from "../studio/studio-client";
+
+export const metadata: Metadata = {
+  title: "Regional Website Questionnaire",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 
