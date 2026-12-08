@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EditorLoginScreen } from "../../components/editor-login-screen";
 import { SignOutButton } from "../../components/sign-out-button";
 import { getAuthorizedEditor } from "../../lib/editor-auth";
 import { getRegionalBriefSubmissions } from "../../lib/content";
 import { PromptActions } from "./prompt-actions";
+
+export const metadata: Metadata = {
+  title: "Regional Submissions",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 

@@ -36,7 +36,7 @@ test("journal route pages the feed and only shows the pager when there is more t
   const page = await readFile(new URL("../app/journal/page.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("journalPagination("), "journal page must paginate the fetched articles");
   assert.match(page, /pageCount > 1 &&/, "pager must stay hidden for single-page regions");
-  assert.match(page, /rawPage >= 2 \? `&page=\$\{rawPage\}` : ""/, "canonical URL must carry the page number from page 2 on");
+  assert.match(page, /rawPage >= 2 \? `\/journal\?page=\$\{rawPage\}` : "\/journal"/, "canonical URL must carry the page number from page 2 on without ?region=");
 
   const feed = await readFile(new URL("../app/components/article-feed.tsx", import.meta.url), "utf8");
   assert.ok(feed.includes("ArticlePager"));

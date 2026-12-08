@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Caudal — Developer handoff",
   description: "Implementation and launch checklist for Caudal LATAM inside the shared Conflux regional hubs repository.",
+  robots: { index: false, follow: false },
 };
 
 export default function CaudalHandoff() {

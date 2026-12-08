@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CaudalCopyEditor } from "../components/caudal-copy-editor";
 import { EditorLoginScreen } from "../components/editor-login-screen";
@@ -7,6 +8,11 @@ import { getAuthorizedEditor } from "../lib/editor-auth";
 import { getManagedArticles, getRegionalConfig, getRegionalContent, getRegionalContributors, getRegionalModules } from "../lib/content";
 import { resolveRegion, type RegionKey } from "../regional";
 import { StudioClient } from "./studio-client";
+
+export const metadata: Metadata = {
+  title: "Website Studio",
+  robots: { index: false, follow: false },
+};
 
 export const dynamic = "force-dynamic";
 
